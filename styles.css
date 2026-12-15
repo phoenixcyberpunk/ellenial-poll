@@ -206,3 +206,7 @@ textarea.input { resize: vertical; min-height: 76px; }
 .wordmark { display: inline-flex; align-items: center; gap: 10px; }
 .wordmark .brand-icon { width: 44px; height: 44px; border-radius: 10px; flex: none; display: block; }
 .wordmark .brand-name { display: flex; flex-direction: column; }
+
+/* Two-row header (8–15 Dec 2026): rows from ellenial-settings.css; Back sits after ☰ without the old pull-left. */
+.app-head { display: flex; flex-direction: column; gap: 12px; }
+.es-row2 .round { margin-left: 0; }

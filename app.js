@@ -33,6 +33,7 @@
       privacy: 'No names, ever. Your vote passes through to the host’s screen and is never saved. ',
       hostPrivacy: 'Anonymous voting: as host you see how many voted and for what, never who. The poll and its result disappear when you close the room.', howLink: 'How this works',
       drawn: 'Drawn', madeBy: ' and designed by me, coded with the help of AI.', anApp: 'An Ellenial tool', footPromise: 'Free · no ads · no trackers', footCounter: 'In this app: a simple visit counter', footSource: 'Source', footThanks: 'Thanks', footFeedback: 'Feedback', footFeedbackUrl: 'https://ellenial.app/feedback?app=poll',
+      set: { label: 'Settings', title: 'Settings', lang: 'Language', langHint: 'Auto follows your phone.', theme: 'Theme', themeHint: 'Auto follows your phone.', saved: 'Saved on this phone only.', done: 'Done', close: 'Close' },
       back: 'Back', appearance: 'Appearance', themes: { auto: 'Auto', light: 'Light', dark: 'Dark' },
       howTitle: 'How this works', howLead: 'I built this so a room can decide something quickly, without anyone handing over their name or data.',
       points: function (n) { return [
@@ -96,6 +97,7 @@
       privacy: 'Inga namn, någonsin. Din röst går direkt till värdens skärm och sparas aldrig. ',
       hostPrivacy: 'Anonym omröstning: som värd ser du hur många som röstat och på vad, aldrig vem. Omröstningen och resultatet försvinner när du stänger rummet.', howLink: 'Så funkar det',
       drawn: 'Ritat', madeBy: ' och designat av mig, kodat med hjälp av AI.', anApp: 'Ett Ellenial-verktyg', footPromise: 'Gratis · inga annonser · inga trackers', footCounter: 'I den här appen: en enkel besöksräknare', footSource: 'GitHub', footThanks: 'Tack', footFeedback: 'Feedback', footFeedbackUrl: 'https://ellenial.app/sv/feedback?app=poll',
+      set: { label: 'Inställningar', title: 'Inställningar', lang: 'Språk', langHint: 'Auto följer din telefon.', theme: 'Tema', themeHint: 'Auto följer din telefon.', saved: 'Sparas bara på den här telefonen.', done: 'Klar', close: 'Stäng' },
       back: 'Tillbaka', appearance: 'Utseende', themes: { auto: 'Auto', light: 'Ljust', dark: 'Mörkt' },
       howTitle: 'Så funkar det', howLead: 'Jag byggde det här så att ett rum snabbt kan bestämma något, utan att någon behöver lämna ut sitt namn eller sina uppgifter.',
       points: function (n) { return [
@@ -239,10 +241,6 @@
     if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(function () { return 'copied'; }, function () { return 'failed'; });
     return Promise.resolve('failed');
   }
-  function themeSwitch() {
-    if (!window.EllenialTheme) return null;
-    return EllenialTheme.control({ label: t().appearance, labels: t().themes });
-  }
   function show(view) {
     app.replaceChildren(view);
     var f = app.querySelector('[data-focus]');
@@ -313,19 +311,36 @@
 
   /* ---------------- views: shared pieces ---------------- */
 
+  // Two rows, the same in every Ellenial app (Ellen, 8–15 Dec 2026): icon and name on top with a thin
+  // line under it; then ☰ settings, Back (inner screens), this screen's chips and the "?" at the far right.
+  // `left` is the wordmark, or [back button, wordmark] on inner screens.
   function topBar(left, right, noLang) {
-    return h('div', { class: 'bar' }, h('div', { class: 'bar-left' }, left),
-      h('div', { class: 'bar-right' }, right || null, noLang ? null : langButton(), helpButton()));
+    var back = null, mark = left;
+    if (Array.isArray(left)) { back = left[0]; mark = left[1]; }
+    return h('header', { class: 'app-head' },
+      h('div', { class: 'es-row1' }, mark),
+      h('div', { class: 'es-row2' }, settingsButton(noLang), back, h('span', { class: 'es-push' }), right || null, helpButton()));
   }
-  // "Svenska" / "English", as in ellenial bingo. Not on the host's live screens: the poll's own words
-  // (yes / no / maybe) are already set in the host's language by then.
+  // Language, as in ellenial bingo: Auto = no saved choice, so the phone's language decides. Not offered on
+  // the host's live screens: the poll's own words (yes / no / maybe) are already set in the host's language by then.
   var redraw = null;
-  function langButton() {
-    return h('button', { class: 'lang', lang: t().otherLang, onclick: function () {
-      lang = t().otherLang; document.documentElement.lang = lang;
-      try { localStorage.setItem('ep:lang', JSON.stringify(lang)); } catch (e) {}
-      if (room && room.role === 'phone') renderPhone(); else if (redraw) redraw(); else show(createView());
-    } }, t().other);
+  function setLang(v) {
+    try { if (v === 'auto') localStorage.removeItem('ep:lang'); else localStorage.setItem('ep:lang', JSON.stringify(v)); } catch (e) {}
+    lang = pickLang(); document.documentElement.lang = lang;
+    if (room && room.role === 'phone') renderPhone(); else if (redraw) redraw(); else show(createView());
+  }
+  // The shared Ellenial ☰ (ellenial-settings.js): language first, then theme. Saved on this phone only.
+  function settingsButton(noLang) {
+    if (!window.EllenialSettings) return null;
+    return EllenialSettings.button({ label: t().set.label, onclick: function () {
+      var S = t().set;
+      EllenialSettings.open({
+        title: S.title, done: S.done, close: S.close, saved: S.saved,
+        lang: noLang ? null : { label: S.lang, hint: S.langHint, set: setLang,
+          get: function () { var v = null; try { v = JSON.parse(localStorage.getItem('ep:lang') || 'null'); } catch (e) {} return v === 'sv' || v === 'en' ? v : 'auto'; } },
+        theme: { label: S.theme, labels: t().themes, hint: S.themeHint }
+      });
+    } });
   }
 
   // The shared Ellenial "?" (ellenial-help.js, decided 8 Nov 2026): help only when someone asks for it.
@@ -360,8 +375,7 @@
           h('a', { href: 'https://ellenial.app' }, t().anApp), ' · ',
           h('a', { href: 'https://github.com/phoenixcyberpunk/ellenial-poll' }, t().footSource), ' · ',
           h('a', { href: 'https://ellenial.app/thanks' }, t().footThanks), ' · ',
-          h('a', { href: t().footFeedbackUrl }, t().footFeedback))),
-      withTheme ? h('div', { class: 'ell-controls theme-row' }, themeSwitch()) : null);
+          h('a', { href: t().footFeedbackUrl }, t().footFeedback))));
   }
   function resultList(poll, res) {
     if (res.kind === 'shares') {
